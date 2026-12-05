@@ -12,6 +12,7 @@ module "cloudfront" {
   common_tags           = var.common_tags
   domain_name           = var.domain_name
   acm_certificate_arn   = var.acm_certificate_arn
+  cors_allowed_origins  = var.cors_allowed_origins
 }
 
 module "s3_cf_policy" {

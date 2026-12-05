@@ -10,6 +10,43 @@ resource "aws_cloudfront_origin_access_control" "cf-s3-oac" {
 }
 
 ####################################################
+# CORS headers, only when cors_allowed_origins is set
+####################################################
+# For a distribution whose files are read by pages at another address (a data bucket beside
+# a site). CloudFront adds the headers itself, so nothing about the request has to reach S3
+# or the cache key. Read-only: GET and HEAD, no credentials.
+resource "aws_cloudfront_response_headers_policy" "cors" {
+  count = length(var.cors_allowed_origins) > 0 ? 1 : 0
+
+  name    = "${var.naming_prefix}-cors"
+  comment = "CORS for ${var.naming_prefix}: read-only, from the allowed origins"
+
+  cors_config {
+    access_control_allow_credentials = false
+
+    access_control_allow_headers {
+      items = ["*"]
+    }
+
+    access_control_allow_methods {
+      items = ["GET", "HEAD"]
+    }
+
+    access_control_allow_origins {
+      items = var.cors_allowed_origins
+    }
+
+    origin_override = true
+  }
+
+  # A policy can only be deleted once no distribution uses it, so on a change the new one is
+  # made and attached first.
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+####################################################
 # CloudFront distribution
 ####################################################
 resource "aws_cloudfront_distribution" "cf-dist" {
@@ -31,6 +68,9 @@ resource "aws_cloudfront_distribution" "cf-dist" {
     min_ttl                = 0
     default_ttl            = 3600
     max_ttl                = 86400
+
+    # null when cors_allowed_origins is empty: no policy is attached.
+    response_headers_policy_id = one(aws_cloudfront_response_headers_policy.cors[*].id)
 
     forwarded_values {
       query_string = false

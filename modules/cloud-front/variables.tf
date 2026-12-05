@@ -30,3 +30,9 @@ variable "acm_certificate_arn" {
   type        = string
   default     = null
 }
+
+variable "cors_allowed_origins" {
+  description = "Origins allowed to read this distribution's files from another address. Empty: no CORS headers are sent."
+  type        = list(string)
+  default     = []
+}

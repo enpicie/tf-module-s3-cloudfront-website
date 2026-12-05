@@ -30,6 +30,7 @@ Browser → CloudFront (HTTPS) → S3 (private bucket)
 | `aws_cloudfront_origin_access_control` | `aws_cloudfront_origin_access_control` | OAC that signs CloudFront requests to S3 using SigV4 |
 | `aws_cloudfront_distribution` | `aws_cloudfront_distribution` | CDN distribution; enforces HTTPS, serves `index.html` as default root, redirects 403s to `index.html` for SPA routing |
 | `aws_s3_bucket_policy` | `aws_s3_bucket_policy` | IAM policy scoped to the CloudFront distribution ARN, granting `s3:GetObject` to CloudFront only |
+| `aws_cloudfront_response_headers_policy` | `aws_cloudfront_response_headers_policy` | Only when `cors_allowed_origins` is set: adds read-only CORS headers (GET and HEAD, no credentials) for the allowed origins |
 
 ---
 
@@ -73,6 +74,7 @@ aws s3 sync ./dist s3://$(terraform output -raw s3_bucket_id) --delete
 | `common_tags` | Tags to apply to all resources | `map(string)` | `{}` | no |
 | `domain_name` | Custom domain name (e.g. `app.example.com`). Required if `acm_certificate_arn` is set. | `string` | `null` | no |
 | `acm_certificate_arn` | ACM certificate ARN for the custom domain. **Must be in `us-east-1`** regardless of your stack region. | `string` | `null` | no |
+| `cors_allowed_origins` | Origins allowed to read this distribution's files from another address (e.g. `["https://app.example.com"]`, or `["*"]` for any). Empty: no CORS headers are sent. | `list(string)` | `[]` | no |
 
 ---
 
@@ -85,6 +87,23 @@ aws s3 sync ./dist s3://$(terraform output -raw s3_bucket_id) --delete
 | `cloudfront_distribution_arn` | CloudFront distribution ARN |
 | `s3_bucket_id` | S3 bucket name |
 | `s3_bucket_arn` | S3 bucket ARN |
+
+---
+
+## Serving files to a site at another address (CORS)
+
+A site that only serves itself needs none of this: leave `cors_allowed_origins` empty and nothing changes.
+
+Set it when the bucket holds files that pages at **another** address fetch, such as a data bucket beside a site. A browser refuses such a fetch unless the response carries an `Access-Control-Allow-Origin` header naming the page's origin. With `cors_allowed_origins` set, CloudFront adds that header itself (read-only: `GET` and `HEAD`, no credentials), so the bucket needs no CORS rules of its own.
+
+```hcl
+module "data" {
+  source = "path/to/tf-module-s3-cloudfront-website"
+
+  website_name         = "my-app-data"
+  cors_allowed_origins = ["https://app.example.com"]
+}
+```
 
 ---
 

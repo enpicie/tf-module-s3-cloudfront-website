@@ -69,6 +69,10 @@ resource "aws_cloudfront_distribution" "cf-dist" {
     default_ttl            = 3600
     max_ttl                = 86400
 
+    # CloudFront gzips text files (HTML, CSS, JS, JSON and the like, 1 KB to 10 MB) for viewers
+    # that accept it. Files of other types and sizes are sent as they are.
+    compress = true
+
     # null when cors_allowed_origins is empty: no policy is attached.
     response_headers_policy_id = one(aws_cloudfront_response_headers_policy.cors[*].id)
 
